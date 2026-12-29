@@ -180,10 +180,10 @@ async function loadAllPlaylists() {
     return true;
   });
 
-  document.getElementById("status-bar").textContent = एकूण ${allChannels.length} चॅनेल्स लोड झाले (${loadedCount}/${PLAYLIST_SOURCES.length} सोर्स);
+  document.getElementById("status-bar").textContent = `एकूण ${allChannels.length} चॅनेल्स लोड झाले (${loadedCount}/${PLAYLIST_SOURCES.length} सोर्स)`;
   renderList();
   if (getDisplayList().length > 0) playChannel(getDisplayList()[0], 1);
-}
+}+
 
 function getBaseList() {
   if (currentTab === "all") return allChannels;
