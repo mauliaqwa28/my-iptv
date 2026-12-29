@@ -6,7 +6,7 @@
 <title>My IPTV Player</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   body { background: #0b0e14; color: #fff; font-family: Arial, sans-serif; height: 100vh; overflow: hidden; position: relative; }
   
   /* Left Sidebar (Overlay - Toggle with Left Arrow) */
@@ -16,6 +16,7 @@
     left: 0;
     bottom: 0;
     width: 340px;
+    max-width: 85vw;
     background: rgba(20, 25, 35, 0.96);
     display: flex;
     flex-direction: column;
@@ -35,7 +36,7 @@
   
   /* Search Box */
   #search-box { padding: 8px; background: #141923; border-bottom: 1px solid #2a3142; display: flex; gap: 6px; }
-  #search-input { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #2f3a52; background: #0b0e14; color: #fff; font-size: 13px; outline: none; }
+  #search-input { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #2f3a52; background: #0b0e14; color: #fff; font-size: 13px; outline: none; user-select: text; -webkit-user-select: text; }
   #search-input:focus { border-color: #00d2ff; }
   #clear-btn { background: #2f3a52; color: #fff; border: none; border-radius: 6px; padding: 0 10px; cursor: pointer; font-size: 12px; }
 
@@ -59,7 +60,7 @@
   #osd { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 8px; font-size: 28px; font-weight: bold; color: #00d2ff; display: none; border: 2px solid #00d2ff; z-index: 20; }
   
   /* Top Controls */
-  #top-controls { position: absolute; top: 20px; left: 20px; display: flex; gap: 8px; z-index: 20; }
+  #top-controls { position: absolute; top: 20px; left: 20px; display: flex; gap: 8px; z-index: 50; }
   #menu-btn { background: rgba(20, 25, 35, 0.9); color: #fff; border: 1px solid #00d2ff; padding: 6px 12px; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; }
   #quality-select { background: rgba(20, 25, 35, 0.9); color: #00d2ff; border: 1px solid #00d2ff; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; outline: none; }
 
