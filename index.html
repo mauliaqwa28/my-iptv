@@ -234,7 +234,7 @@ function renderList() {
   const isSearching = document.getElementById("search-input").value.trim().length > 0;
 
   if (list.length === 0) {
-    container.innerHTML = <div style="padding:16px;color:#999;">${isSearching ? 'या नावाचे चॅनेल सापडले नाही.' : (currentTab === 'fav' ? 'अजून कोणतेही फेवरेट चॅनेल नाही. ★ दाबून जोडा.' : 'चॅनेल्स सापडले नाहीत.')}</div>;
+    container.innerHTML = `<div style="padding:16px;color:#999;">${isSearching ? 'या नावाचे चॅनेल सापडले नाही.' : (currentTab === 'fav' ? 'अजून कोणतेही फेवरेट चॅनेल नाही. ★ दाबून जोडा.' : 'चॅनेल्स सापडले नाहीत.')}</div>;
     return;
   }
 
@@ -251,7 +251,7 @@ function renderList() {
     return `
       <div class="ch-item ${activeClass}" onclick='playByIndex(${i})'>
         <div class="ch-num">${i + 1}</div>
-        ${ch.logo ? <img class="ch-logo" src="${ch.logo}" onerror="this.style.display='none'"> : ""}
+        ${ch.logo ? `<img class="ch-logo" src="${ch.logo}" onerror="this.style.display='none'">` : ""}
         <div class="ch-info">
           <div class="ch-name">${ch.name}</div>
           <div class="ch-guide-mini">📺 ${ch.group}</div>
