@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My IPTV Player</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0e14; color: #fff; font-family: Arial, sans-serif; height: 100vh; overflow: hidden; position: relative; }
+  
+  /* Left Sidebar (Overlay - Toggle with Left Arrow) */
+  #sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 340px;
+    background: rgba(20, 25, 35, 0.96);
+    display: flex;
+    flex-direction: column;
+    border-right: 2px solid #00d2ff;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 100;
+  }
+  #sidebar.open {
+    transform: translateX(0);
+  }
+
+  #tabs { display: flex; background: #1c2331; align-items: center; }
+  .tab { flex: 1; padding: 12px 6px; text-align: center; cursor: pointer; font-weight: bold; font-size: 13px; border-bottom: 3px solid transparent; }
+  .tab.active { border-bottom-color: #00d2ff; color: #00d2ff; background: #141923; }
+  #close-sidebar { background: none; border: none; color: #ff6b6b; font-size: 18px; padding: 0 12px; cursor: pointer; font-weight: bold; }
+  
+  /* Search Box */
+  #search-box { padding: 8px; background: #141923; border-bottom: 1px solid #2a3142; display: flex; gap: 6px; }
+  #search-input { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #2f3a52; background: #0b0e14; color: #fff; font-size: 13px; outline: none; }
+  #search-input:focus { border-color: #00d2ff; }
+  #clear-btn { background: #2f3a52; color: #fff; border: none; border-radius: 6px; padding: 0 10px; cursor: pointer; font-size: 12px; }
+
+  #status-bar { padding: 5px 10px; font-size: 11px; color: #9fb0c8; background: #10151f; border-bottom: 1px solid #1e2536; }
+  #channel-list { flex: 1; overflow-y: auto; padding: 8px; }
+  
+  .ch-item { display: flex; align-items: center; padding: 8px; margin-bottom: 6px; background: #1e2536; border-radius: 6px; cursor: pointer; gap: 8px; }
+  .ch-item.active, .ch-item:hover { background: #2c3852; outline: 2px solid #00d2ff; }
+  .ch-num { font-weight: bold; color: #00d2ff; min-width: 30px; font-size: 13px; }
+  .ch-logo { width: 34px; height: 34px; object-fit: contain; background: #000; border-radius: 4px; }
+  .ch-info { flex: 1; overflow: hidden; }
+  .ch-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-guide-mini { font-size: 11px; color: #8fa3bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .ch-actions { display: flex; gap: 4px; }
+  .btn { background: #2f3a52; border: none; color: #fff; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .btn.fav.on { color: #ffd700; background: #3b3315; }
+
+  /* Full Screen Video Area */
+  #player-area { width: 100vw; height: 100vh; position: relative; background: #000; display: flex; align-items: center; justify-content: center; }
+  video { width: 100%; height: 100%; background: #000; }
+  #osd { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 8px; font-size: 28px; font-weight: bold; color: #00d2ff; display: none; border: 2px solid #00d2ff; z-index: 20; }
+  
+  /* Top Controls */
+  #top-controls { position: absolute; top: 20px; left: 20px; display: flex; gap: 8px; z-index: 20; }
+  #menu-btn { background: rgba(20, 25, 35, 0.9); color: #fff; border: 1px solid #00d2ff; padding: 6px 12px; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; }
+  #quality-select { background: rgba(20, 25, 35, 0.9); color: #00d2ff; border: 1px solid #00d2ff; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; outline: none; }
+
+  /* Bottom TV Guide Bar */
+  #guide-bar { position: absolute; bottom: 55px; left: 20px; right: 20px; background: rgba(14, 18, 26, 0.88); padding: 12px 16px; border-radius: 8px; border-left: 4px solid #00d2ff; pointer-events: none; z-index: 15; }
+  #now-playing { font-size: 17px; font-weight: bold; color: #fff; }
+  #tv-guide-text { font-size: 13px; color: #b5c6e0; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="tabs">
+    <div class="tab active" onclick="switchTab('all')" id="tab-all">सर्व चॅनेल्स</div>
+    <div class="tab" onclick="switchTab('fav')" id="tab-fav">★ Favorites</div>
+    <button id="close-sidebar" onclick="closeSidebar()" title="बंद करा">✕</button>
+  </div>
+  <div id="search-box">
+    <input type="text" id="search-input" placeholder="चॅनेल शोधा (उदा. Sony, Zee, UCN)..." oninput="renderList()">
+    <button id="clear-btn" onclick="clearSearch()">✕</button>
+  </div>
+  <div id="status-bar">प्लेलिस्ट लोड होत आहेत...</div>
+  <div id="channel-list">कृपया थोडा वेळ थांबा...</div>
+</div>
+
+<div id="player-area">
+  <div id="top-controls">
+    <button id="menu-btn" onclick="toggleSidebar()">☰ चॅनेल्स (Left)</button>
+    <select id="quality-select" onchange="changeQuality(this.value)">
+      <option value="-1">⚙️ Quality: Auto</option>
+    </select>
+  </div>
+  <video id="video" controls autoplay playsinline></video>
+  <div id="osd"></div>
+  <div id="guide-bar">
+    <div id="now-playing">चॅनेल निवडा</div>
+    <div id="tv-guide-text">TV Guide: चॅनेल लिस्टसाठी रिमोटचे Left (◀️) बटन दाबा</div>
+  </div>
+</div>
+
+<script>
+const PLAYLIST_SOURCES = [
+  "playlist.m3u",
+  "https://billatv.modsdone.com/billa_playlist/opplex.php",
+  "https://billatv.modsdone.com/jio.php",
+  "https://billatv.modsdone.com/billa_playlist/Sony.m3u",
+  "https://dark-band-57bd.sagarsutradhar046.workers.dev/playlist.m3u",
+  "https://billatv.modsdone.com/billa_playlist/zee.php"
+];
+
+let allChannels = [];
+let favOrder = JSON.parse(localStorage.getItem("favChannels") || "[]");
+let currentTab = "all";
+let currentUrl = "";
+let hls = null;
+let numBuffer = "";
+let numTimer = null;
+
+function openSidebar() {
+  document.getElementById("sidebar").classList.add("open");
+}
+
+function closeSidebar() {
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("search-input").blur();
+}
+
+function toggleSidebar() {
+  document.getElementById("sidebar").classList.toggle("open");
+}
+
+function parseM3U(text) {
+  const lines = text.split(/\r?\n/);
+  const list = [];
+  let name = "", logo = "", group = "";
+  for (let line of lines) {
+    line = line.trim();
+    if (!line || line === "#EXTM3U") continue;
+    if (line.startsWith("#EXTINF")) {
+      const logoMatch = line.match(/tvg-logo="([^"]*)"/);
+      logo = logoMatch ? logoMatch[1] : "";
+      const groupMatch = line.match(/group-title="([^"]*)"/);
+      group = groupMatch ? groupMatch[1] : "Live TV";
+      const commaIdx = line.lastIndexOf(",");
+      name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : "Channel";
+    } else if (line.startsWith("http")) {
+      const cleanUrl = line.split("|")[0].trim();
+      list.push({ name: name || "Channel", logo, group: group || "Live TV", url: cleanUrl });
+      name = ""; logo = ""; group = "";
+    }
+  }
+  return list;
+}
+
+async function loadAllPlaylists() {
+  let combined = [];
+  let loadedCount = 0;
+
+  for (const src of PLAYLIST_SOURCES) {
+    try {
+      const res = await fetch(src);
+      if (res.ok) {
+        const text = await res.text();
+        const parsed = parseM3U(text);
+        if (parsed.length > 0) {
+          combined = combined.concat(parsed);
+          loadedCount++;
+        }
+      }
+    } catch (e) {}
+  }
+
+  const seen = new Set();
+  allChannels = combined.filter(ch => {
+    if (seen.has(ch.url)) return false;
+    seen.add(ch.url);
+    return true;
+  });
+
+  document.getElementById("status-bar").textContent = एकूण ${allChannels.length} चॅनेल्स लोड झाले (${loadedCount}/${PLAYLIST_SOURCES.length} सोर्स);
+  renderList();
+  if (getDisplayList().length > 0) playChannel(getDisplayList()[0], 1);
+}
+
+function getBaseList() {
+  if (currentTab === "all") return allChannels;
+  return favOrder.map(url => allChannels.find(c => c.url === url)).filter(Boolean);
+}
+
+function getDisplayList() {
+  const base = getBaseList();
+  const q = document.getElementById("search-input").value.trim().toLowerCase();
+  if (!q) return base;
+  return base.filter(ch => ch.name.toLowerCase().includes(q));
+}
+
+function clearSearch() {
+  document.getElementById("search-input").value = "";
+  renderList();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById("tab-all").classList.toggle("active", tab === "all");
+  document.getElementById("tab-fav").classList.toggle("active", tab === "fav");
+  renderList();
+}
+
+function toggleFav(url, e) {
+  e.stopPropagation();
+  const idx = favOrder.indexOf(url);
+  if (idx === -1) favOrder.push(url);
+  else favOrder.splice(idx, 1);
+  localStorage.setItem("favChannels", JSON.stringify(favOrder));
+  renderList();
+}
+
+function moveFav(url, dir, e) {
+  e.stopPropagation();
+  const index = favOrder.indexOf(url);
+  const target = index + dir;
+  if (index === -1 || target < 0 || target >= favOrder.length) return;
+  [favOrder[index], favOrder[target]] = [favOrder[target], favOrder[index]];
+  localStorage.setItem("favChannels", JSON.stringify(favOrder));
+  renderList();
+}
+
+function renderList() {
+  const container = document.getElementById("channel-list");
+  const list = getDisplayList();
+  const isSearching = document.getElementById("search-input").value.trim().length > 0;
+
+  if (list.length === 0) {
+    container.innerHTML = <div style="padding:16px;color:#999;">${isSearching ? 'या नावाचे चॅनेल सापडले नाही.' : (currentTab === 'fav' ? 'अजून कोणतेही फेवरेट चॅनेल नाही. ★ दाबून जोडा.' : 'चॅनेल्स सापडले नाहीत.')}</div>;
+    return;
+  }
+
+  const visible = isSearching ? list : list.slice(0, 500);
+
+  container.innerHTML = visible.map((ch, i) => {
+    const isFav = favOrder.includes(ch.url);
+    const activeClass = ch.url === currentUrl ? "active" : "";
+    const safeUrl = ch.url.replace(/'/g, "\\'");
+    const moveBtns = (currentTab === "fav" && !isSearching)
+      ? `<button class="btn" onclick="moveFav('${safeUrl}', -1, event)" title="वर घ्या">▲</button>
+         <button class="btn" onclick="moveFav('${safeUrl}', 1, event)" title="खाली घ्या">▼</button>`
+      : "";
+    return `
+      <div class="ch-item ${activeClass}" onclick='playByIndex(${i})'>
+        <div class="ch-num">${i + 1}</div>
+        ${ch.logo ? <img class="ch-logo" src="${ch.logo}" onerror="this.style.display='none'"> : ""}
+        <div class="ch-info">
+          <div class="ch-name">${ch.name}</div>
+          <div class="ch-guide-mini">📺 ${ch.group}</div>
+        </div>
+        <div class="ch-actions">
+          ${moveBtns}
+          <button class="btn fav ${isFav ? 'on' : ''}" onclick="toggleFav('${safeUrl}', event)" title="फेवरेट">${isFav ? '★' : '☆'}</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function playByIndex(index) {
+  const list = getDisplayList();
+  if (list[index]) {
+    playChannel(list[index], index + 1);
+    closeSidebar();
+  }
+}
+
+function changeQuality(levelIndex) {
+  if (hls) {
+    hls.currentLevel = parseInt(levelIndex, 10);
+  }
+}
+
+function playChannel(ch, num) {
+  currentUrl = ch.url;
+  document.getElementById("now-playing").textContent = ${num}. ${ch.name};
+  
+  const nowTime = new Date().toLocaleTimeString('mr-IN', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById("tv-guide-text").textContent = 📺 श्रेणी: ${ch.group} • 🕒 वेळ: ${nowTime} • लाइव्ह प्रसारण;
+
+  const qSelect = document.getElementById("quality-select");
+  qSelect.innerHTML = <option value="-1">⚙️ Quality: Auto</option>;
+
+  const video = document.getElementById("video");
+  if (hls) { hls.destroy(); hls = null; }
+  
+  if (Hls.isSupported() && ch.url.includes(".m3u8")) {
+    hls = new Hls();
+    hls.loadSource(ch.url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+      if (data.levels && data.levels.length > 1) {
+        data.levels.forEach((lvl, idx) => {
+          const label = lvl.height ? ${lvl.height}p : ${Math.round(lvl.bitrate / 1000)} kbps;
+          const opt = document.createElement("option");
+          opt.value = idx;
+          opt.textContent = ⚙️ ${label};
+          qSelect.appendChild(opt);
+        });
+      }
+      video.play().catch(() => {});
+    });
+  } else {
+    video.src = ch.url;
+    video.play().catch(() => {});
+  }
+  renderList();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (document.activeElement.id === "search-input") {
+    if (e.key === "Escape") closeSidebar();
+    return;
+  }
+
+  if (e.key === "ArrowLeft") {
+    openSidebar();
+  } else if (e.key === "ArrowRight" || e.key === "Escape" || e.key === "Backspace") {
+    closeSidebar();
+  } else if (e.key >= "0" && e.key <= "9") {
+    numBuffer += e.key;
+    const osd = document.getElementById("osd");
+    osd.textContent = numBuffer;
+    osd.style.display = "block";
+    clearTimeout(numTimer);
+    numTimer = setTimeout(() => {
+      const n = parseInt(numBuffer, 10) - 1;
+      osd.style.display = "none";
+      numBuffer = "";
+      playByIndex(n);
+    }, 1200);
+  } else if (e.key === "ArrowUp" || e.key === "ChannelUp") {
+    const list = getDisplayList();
+    const cur = list.findIndex(c => c.url === currentUrl);
+    if (cur > 0) playByIndex(cur - 1);
+  } else if (e.key === "ArrowDown" || e.key === "ChannelDown") {
+    const list = getDisplayList();
+    const cur = list.findIndex(c => c.url === currentUrl);
+    if (cur !== -1 && cur < list.length - 1) playByIndex(cur + 1);
+  }
+});
+
+loadAllPlaylists();
+</script>
+</body>
+</html>
