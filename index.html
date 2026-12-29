@@ -234,9 +234,7 @@ function renderList() {
   const isSearching = document.getElementById("search-input").value.trim().length > 0;
 
   if (list.length === 0) {
-    container.innerHTML = `<div style="padding:16px;color:#999;">${isSearching ? 'या नावाचे चॅनेल सापडले नाही.' : (currentTab === 'fav' ? 'अजून कोणतेही फेवरेट चॅनेल नाही. ★ दाबून जोडा.' : 'चॅनेल्स सापडले नाहीत.')}</div>;
-    return;
-  }
+   container.innerHTML = `<div style="padding:16px;color:#999;">${isSearching ? 'या नावाचे चॅनेल सापडले नाही.' : (currentTab === 'fav' ? 'अजून कोणतेही फेवरेट चॅनेल नाही. ★ दाबून जोडा.' : 'चॅनेल्स सापडले नाहीत.')}</div>`; 
 
   const visible = isSearching ? list : list.slice(0, 500);
 
